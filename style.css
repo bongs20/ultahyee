@@ -22,6 +22,15 @@ html {
   height: 100%;
 }
 
+.controls {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  z-index: 1000;
+  display: flex;
+  gap: 8px;
+}
+
 
 .img {
   display: inline-block;
@@ -180,6 +189,11 @@ body {
   text-align: center;
 }
 
+#target-date {
+  margin-top: 6px;
+  font-weight: 600;
+}
+
 /* Small video in the corner */
 /* video player removed - related styles deleted */
 
@@ -227,4 +241,17 @@ body {
   padding: 8px 14px;
   border-radius: 8px;
   box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+}
+
+@media (max-width: 575px) {
+  .controls {
+    right: 8px;
+    top: 8px;
+    gap: 6px;
+  }
+
+  .controls .btn {
+    font-size: 12px;
+    padding: 4px 10px;
+  }
 }

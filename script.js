@@ -1,46 +1,123 @@
-// Fungsi untuk memulai musik
+const PROFILE = {
+  name: 'Dila',
+  birthMonth: 9, // October (0-indexed)
+  birthDay: 22,
+};
+
+const appState = {
+  hasStartedSlides: false,
+};
+
 function playMusic() {
   const music = document.getElementById('background-music');
-  music.play();
+  if (music) {
+    music.play().catch(() => {
+      // ignored: autoplay can be blocked until user interaction
+    });
+  }
 }
-window.addEventListener('DOMContentLoaded', function() {
+
+function pauseMusic() {
+  const music = document.getElementById('background-music');
+  if (music) music.pause();
+}
+
+function getNextBirthday(month, day) {
+  const now = new Date();
+  const thisYearBirthday = new Date(now.getFullYear(), month, day, 0, 0, 0, 0);
+  if (thisYearBirthday.getTime() > now.getTime()) {
+    return thisYearBirthday;
+  }
+  return new Date(now.getFullYear() + 1, month, day, 0, 0, 0, 0);
+}
+
+function formatTargetDate(dateObj) {
+  return new Intl.DateTimeFormat('id-ID', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  }).format(dateObj);
+}
+
+function setupControls() {
+  const musicToggle = document.getElementById('music-toggle');
+  const restartBtn = document.getElementById('restart-story');
+
+  if (musicToggle) {
+    musicToggle.addEventListener('click', function () {
+      const music = document.getElementById('background-music');
+      if (!music) return;
+
+      if (music.paused) {
+        playMusic();
+        musicToggle.textContent = 'Pause Musik';
+      } else {
+        pauseMusic();
+        musicToggle.textContent = 'Play Musik';
+      }
+    });
+  }
+
+  if (restartBtn) {
+    restartBtn.addEventListener('click', function () {
+      window.location.reload();
+    });
+  }
+}
+
+window.addEventListener('DOMContentLoaded', function () {
   playMusic();
-  // show ticker by default so user sees message while slides run
+  setupControls();
+
   const ticker = document.getElementById('ticker');
   if (ticker) ticker.classList.remove('d-none');
+
+  const nameNode = document.getElementById('name');
+  if (nameNode) nameNode.textContent = PROFILE.name;
+
+  const targetDate = getNextBirthday(PROFILE.birthMonth, PROFILE.birthDay);
+  const targetInfo = document.getElementById('target-date');
+  if (targetInfo) {
+    targetInfo.textContent = `Menuju ${formatTargetDate(targetDate)}`;
+  }
+
+  startCountdown(targetDate);
 });
 
-// Also ensure music starts on first user interaction (some browsers block autoplay)
 document.body.addEventListener('click', function onFirstClick() {
-  try { playMusic(); } catch (e) {}
+  playMusic();
   document.body.removeEventListener('click', onFirstClick);
 }, { once: true });
-const content = document.getElementById('content');
-const footer = document.getElementsByTagName('footer')[0];
+
 const timer = document.getElementById('timer');
+const second = 1000;
+const minute = second * 60;
+const hour = minute * 60;
+const day = hour * 24;
+let countdownInterval = null;
 
-const second = 1000,
-  minute = second * 60,
-  hour = minute * 60,
-  day = hour * 24;
-let countDown = new Date('Oct 22, 2023 00:00:00').getTime(),
-  x = setInterval(function () {
-    let now = new Date().getTime(),
-      distance = countDown - now;
-    // document.getElementById('days').innerText = Math.floor(distance / (day)),
-    document.getElementById('hours').innerText = Math.floor(distance / (hour)),
-      document.getElementById('minutes').innerText = Math.floor((distance % (hour)) / (minute)),
-      document.getElementById('seconds').innerText = Math.floor((distance % (minute)) / second);
+function startCountdown(targetDate) {
+  const targetTs = targetDate.getTime();
 
-    if (distance < 0) {
+  countdownInterval = setInterval(function () {
+    const now = new Date().getTime();
+    const distance = targetTs - now;
 
+    document.getElementById('days').innerText = Math.max(0, Math.floor(distance / day));
+    document.getElementById('hours').innerText = Math.max(0, Math.floor((distance % day) / hour));
+    document.getElementById('minutes').innerText = Math.max(0, Math.floor((distance % hour) / minute));
+    document.getElementById('seconds').innerText = Math.max(0, Math.floor((distance % minute) / second));
+
+    if (distance <= 0 && !appState.hasStartedSlides) {
+      appState.hasStartedSlides = true;
       timer.classList.add('d-none');
       confetti();
-      clearInterval(x);
+      clearInterval(countdownInterval);
       _slideSatu();
     }
-
-  }, second)
+  }, second);
+}
 
 const _slideSatu = function () {
   const tap = document.getElementById('tap');
@@ -48,9 +125,9 @@ const _slideSatu = function () {
   slideSatu.classList.remove('d-none');
   setTimeout(function () {
     tap.classList.remove('d-none');
-    document.body.addEventListener('click', function () {
+    document.body.addEventListener('click', function nextFromSatu() {
       _slideDua();
-    })
+    }, { once: true });
   }, 7000);
 };
 
@@ -70,7 +147,7 @@ const _slideDua = function () {
   slideDua.classList.remove('d-none');
   setTimeout(function () {
     tap.classList.remove('d-none');
-    document.body.addEventListener('click', function () {
+    document.body.addEventListener('click', function nextFromDua() {
       slideDua.classList.replace('animate__zoomInDown', 'animate__fadeOutLeft');
       slideDua.classList.remove('animate__delay-2s', 'animate__slow');
       tap.classList.add('d-none');
@@ -78,18 +155,17 @@ const _slideDua = function () {
         slideDua.remove();
         _slideEmpat();
       }, 1000);
-    })
+    }, { once: true });
   }, 40000);
 };
 
-
 function getRandomPosition(element) {
-  var x = document.body.offsetHeight - element.clientHeight;
-  var y = document.body.offsetWidth - element.clientWidth;
-  var randomX = Math.floor(Math.random() * 500);
-  var randomY = Math.floor(Math.random() * y);
+  const x = document.body.offsetHeight - element.clientHeight;
+  const y = document.body.offsetWidth - element.clientWidth;
+  const randomX = Math.floor(Math.random() * Math.max(1, x));
+  const randomY = Math.floor(Math.random() * Math.max(1, y));
   return [randomX, randomY];
-};
+}
 
 const _slideEmpat = function () {
   const slideEmpat = document.getElementById('slideEmpat');
@@ -99,14 +175,13 @@ const _slideEmpat = function () {
 
   if (gakBtn) {
     gakBtn.addEventListener('click', function () {
-      var xy = getRandomPosition(slideEmpat);
+      const xy = getRandomPosition(slideEmpat);
       slideEmpat.style.top = xy[0] + 'px';
-      // slideEmpat.style.left = xy[1] + 'px';
+      slideEmpat.style.left = xy[1] + 'px';
     });
   }
 
   if (sukaBtn) {
-    // Enable the 'suka' button to proceed to the next slide (slideLima)
     sukaBtn.disabled = false;
     sukaBtn.classList.remove('disabled');
     sukaBtn.title = '';
@@ -119,7 +194,7 @@ const _slideEmpat = function () {
           _slideLima();
         }, 500);
       }, 1000);
-    });
+    }, { once: true });
   }
 };
 
@@ -133,7 +208,7 @@ const _slideLima = function () {
   }, 1000);
 
   slideLima.addEventListener('animationend', () => {
-    slideLima.classList.add('animate__delay-3s')
+    slideLima.classList.add('animate__delay-3s');
     slideLima.classList.replace('animate__bounceIn', 'animate__fadeOut');
     trims.classList.add('animate__animated', 'animate__fadeOut', 'animate__delay-3s');
     setTimeout(() => {
@@ -143,7 +218,7 @@ const _slideLima = function () {
         _slideEnam();
       }, 1000);
     }, 6000);
-  });
+  }, { once: true });
 };
 
 const _slideEnam = function () {
@@ -152,51 +227,43 @@ const _slideEnam = function () {
   const checkAndShowFinal = function () {
     if (final) {
       final.classList.remove('d-none');
-      // hide ticker to avoid overlap
       const ticker = document.getElementById('ticker');
       if (ticker) ticker.classList.add('d-none');
     }
   };
   if (slideEnam) {
     slideEnam.classList.remove('d-none');
-    // Try to detect animationend
     slideEnam.addEventListener('animationend', function handler() {
       checkAndShowFinal();
       slideEnam.removeEventListener('animationend', handler);
     });
-    // Fallback: after 3s show final message
     setTimeout(checkAndShowFinal, 3000);
   } else {
-    // If there's no slideEnam element, just show final message after short delay
     setTimeout(checkAndShowFinal, 1000);
   }
 };
 
-
-new TypeIt("#teks1", {
+new TypeIt('#teks1', {
   strings: [
-    "haloo dila, cie ulang tahun yang ke 20 to?",
-    "hebat bisa sampai sejauh ini, bagaimana kabarmu mudah-mudahan segala hal yang kita pendam sendiri dapat segera berlalu dan semakin bersinar ki, canggung weh, alay to ini alay bgt haha",
-    " ",
-    "nanti kita tra ketemu lagi eh, makasih sekaliii ini sekalian pesan perpisahan ku kapa, tapi kalau ada harapan sekecil apapun bakal ku kejar.",
-    " ",
-    "ku doakan ki panjang umur sehat selalu dan terutama selamat ultah ke 20 nyaa 🎂"
+    'haloo dila, cie ulang tahun yang ke 20 to?',
+    'hebat bisa sampai sejauh ini, bagaimana kabarmu mudah-mudahan segala hal yang kita pendam sendiri dapat segera berlalu dan semakin bersinar ki, canggung weh, alay to ini alay bgt haha',
+    ' ',
+    'nanti kita tra ketemu lagi eh, makasih sekaliii ini sekalian pesan perpisahan ku kapa, tapi kalau ada harapan sekecil apapun bakal ku kejar.',
+    ' ',
+    'ku doakan ki panjang umur sehat selalu dan terutama selamat ultah ke 20 nyaa 🎂',
   ],
   startDelay: 2000,
   speed: 75,
-  waitUntilVisible: true
+  waitUntilVisible: true,
 }).go();
 
-
-new TypeIt("#trims", {
-  strings: ["Terimakasih."],
+new TypeIt('#trims', {
+  strings: ['Terimakasih.'],
   startDelay: 2000,
   speed: 150,
   loop: false,
   waitUntilVisible: true,
 }).go();
-
-
 
 'use strict';
 
@@ -214,11 +281,11 @@ function confetti() {
     frame = undefined,
     confetti = [];
 
-  var runFor = 2000
-  var isRunning = true
+  var runFor = 2000;
+  var isRunning = true;
 
   setTimeout(() => {
-    isRunning = false
+    isRunning = false;
   }, runFor);
 
   // Settings
@@ -258,7 +325,7 @@ function confetti() {
       return color(200, 100, 200 * random() | 0);
     },
     function () {
-      return color(200 * random() | 0, 200, 200);
+      return color(100, 200, 200 * random() | 0);
     },
     function () {
       var black = 256 * random() | 0;
@@ -279,49 +346,45 @@ function confetti() {
     return 'rgb(' + r + ',' + g + ',' + b + ')';
   }
 
-  // Cosine interpolation
   function interpolation(a, b, t) {
     return (1 - cos(PI * t)) / 2 * (b - a) + a;
   }
 
-  // Create a 1D Maximal Poisson Disc over [0, 1]
   var radius = 1 / eccentricity,
     radius2 = radius + radius;
 
   function createPoisson() {
-    // domain is the set of points which are still available to pick from
-    // D = union{ [d_i, d_i+1] | i is even }
     var domain = [radius, 1 - radius],
       measure = 1 - radius2,
       spline = [0, 1];
+
     while (measure) {
       var dart = measure * random(),
         i, l, interval, a, b, c, d;
 
-      // Find where dart lies
       for (i = 0, l = domain.length, measure = 0; i < l; i += 2) {
-        a = domain[i], b = domain[i + 1], interval = b - a;
+        a = domain[i],
+          b = domain[i + 1],
+          interval = b - a;
         if (dart < measure + interval) {
-          spline.push(dart += a - measure);
+          spline.push(dart + a - measure);
           break;
         }
         measure += interval;
       }
-      c = dart - radius, d = dart + radius;
+      c = spline[spline.length - 1] - radius;
+      d = spline[spline.length - 1] + radius;
 
       for (i = domain.length - 1; i > 0; i -= 2) {
-        l = i - 1, a = domain[l], b = domain[i];
-        // c---d          c---d  Do nothing
-        //   c-----d  c-----d    Move interior
-        //   c--------------d    Delete interval
-        //         c--d          Split interval
-        //       a------b
+        l = i - 1;
+        a = domain[l];
+        b = domain[i];
         if (a >= c && a < d)
-          if (b > d) domain[l] = d; // Move interior (Left case)
-          else domain.splice(l, 2); // Delete interval
+          if (b > d) domain[l] = d;
+          else domain.splice(l, 2);
         else if (a < c && b > c)
-          if (b <= d) domain[i] = c; // Move interior (Right case)
-          else domain.splice(i, 0, c, d); // Split interval
+          if (b <= d) domain[i] = c;
+          else domain.splice(i, 0, c, d);
       }
 
       for (i = 0, l = domain.length, measure = 0; i < l; i += 2)
@@ -340,7 +403,6 @@ function confetti() {
   container.style.overflow = 'visible';
   container.style.zIndex = '9999';
 
-  // Confetto constructor
   function Confetto(theme) {
     this.frame = 0;
     this.outer = document.createElement('div');
@@ -358,9 +420,10 @@ function confetti() {
 
     outerStyle.perspective = '50px';
     outerStyle.transform = 'rotate(' + (360 * random()) + 'deg)';
+
     this.axis = 'rotate3D(' +
-      cos(360 * random()) + ',' +
-      cos(360 * random()) + ',0,';
+      interpolation(random(), 1, .66) + ',' +
+      interpolation(random(), 1, .66) + ',0,';
     this.theta = 360 * random();
     this.dTheta = dThetaMin + dThetaMax * random();
     innerStyle.transform = this.axis + this.theta + 'deg)';
@@ -372,7 +435,6 @@ function confetti() {
     outerStyle.left = this.x + 'px';
     outerStyle.top = this.y + 'px';
 
-    // Create the periodic spline
     this.splineX = createPoisson();
     this.splineY = [];
     for (var i = 1, l = this.splineX.length - 1; i < l; ++i)
@@ -385,7 +447,6 @@ function confetti() {
       this.y += this.dy * delta;
       this.theta += this.dTheta * delta;
 
-      // Compute spline and convert to polar
       var phi = this.frame % 7777 / 7777,
         i = 0,
         j = 1;
@@ -404,33 +465,22 @@ function confetti() {
     };
   }
 
-
   function poof() {
     if (!frame) {
-      // Append the container
       document.body.appendChild(container);
-
-      // Add confetti
 
       var theme = colorThemes[onlyOnKonami ? colorThemes.length * random() | 0 : 0],
         count = 0;
 
       (function addConfetto() {
-
-        if (onlyOnKonami && ++count > particles)
-          return timer = undefined;
-
         if (isRunning) {
           var confetto = new Confetto(theme);
           confetti.push(confetto);
-
           container.appendChild(confetto.outer);
           timer = setTimeout(addConfetto, spread * random());
         }
       })(0);
 
-
-      // Start the loop
       var prev = undefined;
       requestAnimationFrame(function loop(timestamp) {
         var delta = prev ? timestamp - prev : 0;
@@ -447,22 +497,11 @@ function confetti() {
         if (timer || confetti.length)
           return frame = requestAnimationFrame(loop);
 
-        // Cleanup
         document.body.removeChild(container);
         frame = undefined;
       });
     }
   }
 
-  $window.keydown(function (event) {
-    pointer = konami[pointer] === event.which ?
-      pointer + 1 :
-      +(event.which === konami[0]);
-    if (pointer === konami.length) {
-      pointer = 0;
-      poof();
-    }
-  });
-
-  if (!onlyOnKonami) poof();
-};
+  poof();
+}
